@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encrypting PII columns without losing search | Yuvraj Bhogle</title>
+<meta name="description" content="Column-level encryption of personal data in a multi-tenant Django app: randomized encryption, a keyed-hash blind index for exact-match lookups, key rotation, and what you give up.">
+<link rel="canonical" href="https://yuvrajbhogle.com/notes/pii-encryption.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Encrypting PII columns without losing search">
+<meta property="og:description" content="Randomized encryption plus a keyed-hash blind index, key rotation and the trade-offs, in a multi-tenant Django app.">
+<meta property="og:url" content="https://yuvrajbhogle.com/notes/pii-encryption.html">
+<meta name="theme-color" content="#0F172A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F172A'/%3E%3Ctext x='32' y='41' font-family='monospace' font-size='26' font-weight='700' fill='%2322C55E' text-anchor='middle'%3EYB%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F172A;--card:#1B2336;--muted-bg:#272F42;--border:#334155;--border-strong:#475569;--fg:#F8FAFC;--body:#CBD5E1;--muted:#94A3B8;--accent:#22C55E;--bad:#EF4444;--warn:#F59E0B;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--body);font:400 17px/1.75 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px;border-radius:6px}
+.nav{border-bottom:1px solid var(--border)}
+.nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
+.brand{font:700 15px var(--mono);color:var(--fg);text-decoration:none}.brand span{color:var(--accent)}
+.nav a.back{font:500 14px var(--mono);color:var(--muted);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.nav a.back:hover{color:var(--fg)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+@media (min-width:768px){.wrap{padding:0 32px}}
+header.post{padding:56px 0 32px}
+.label{font:500 13px var(--mono);color:var(--accent)}
+h1{color:var(--fg);font-size:clamp(1.9rem,4.6vw,2.6rem);line-height:1.15;letter-spacing:-.02em;margin:10px 0 16px}
+.dek{color:var(--muted);font-size:1.15rem}
+.byline{font:400 13px var(--mono);color:var(--muted);margin-top:20px}
+article{padding-bottom:64px}
+h2{color:var(--fg);font-size:1.45rem;line-height:1.3;margin:48px 0 12px}
+h3{color:var(--fg);font-size:1.1rem;margin:28px 0 8px}
+p,ul,ol{margin:14px 0}
+ul,ol{padding-left:22px}
+li+li{margin-top:6px}
+strong{color:var(--fg)}
+code{font:500 .88em var(--mono);background:var(--muted-bg);color:var(--fg);padding:2px 6px;border-radius:5px}
+pre{background:#0B1220;border:1px solid var(--border);border-radius:10px;padding:16px 18px;overflow-x:auto;margin:18px 0;font:400 14px/1.6 var(--mono);color:#E2E8F0}
+pre code{background:none;padding:0;font:inherit;color:inherit}
+.c{color:#64748B}.k{color:#C4B5FD}.s{color:#86EFAC}
+.callout{border:1px solid var(--border);border-left:3px solid var(--accent);background:var(--card);border-radius:10px;padding:14px 18px;margin:22px 0}
+.callout.warn{border-left-color:var(--warn)}
+.callout p{margin:6px 0}
+figure{margin:26px 0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--fg);font-weight:600}
+.tablewrap{overflow-x:auto}
+footer{border-top:1px solid var(--border);padding:28px 0;color:var(--muted);font:400 13px var(--mono)}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="brand" href="/">yuvraj<span>.</span>bhogle</a><a class="back" href="/notes/">← all notes</a></div></header>
+
+<main class="wrap">
+<header class="post">
+  <p class="label">// notes · security</p>
+  <h1>Encrypting PII columns without losing search</h1>
+  <p class="dek">How I encrypted end-user personal data column by column in a multi-tenant Django app, kept exact-match lookups working with a keyed-hash blind index, and what we deliberately gave up.</p>
+  <p class="byline">Yuvraj Bhogle · 7 min read</p>
+</header>
+
+<article>
+<h2>Why encrypt in the application</h2>
+<p>The platform is a customer engagement service: each tenant sends email, SMS, WhatsApp and push messages to its own users. That means the database holds a lot of other people's personal data: email addresses, phone numbers, names, device tokens, and the messages themselves.</p>
+<p>Disk or volume encryption protects against one threat, a stolen disk. It does nothing for the more likely ones: a database dump that ends up somewhere it should not, a backup copy, or a read-only database login used for reporting. Under India's DPDP Act 2023, any of those would count as a personal data breach.</p>
+<p>So the data is encrypted <strong>per column, in the application, before it reaches Postgres</strong>. A dump, a backup or a read-only login now shows ciphertext.</p>
+
+<h2>Two primitives, two keys</h2>
+<h3>1. Randomized encryption for storage</h3>
+<p>Every sensitive value is stored as a versioned token:</p>
+<pre><code>enc:v1:gAAAAABl...   <span class="c"># Fernet: AES-128-CBC + HMAC-SHA256, random IV</span></code></pre>
+<p>Fernet is randomized: the same email encrypts differently every time, so ciphertext reveals nothing about which rows share a value. The <code>enc:v1:</code> prefix does two jobs: it marks a value as already encrypted (so encrypting twice is a no-op) and leaves room for a future format.</p>
+<p>The model field decrypts on read, so templates, senders and serializers see plain text and most of the codebase did not change.</p>
+
+<h3>2. A blind index for lookups</h3>
+<p>Randomized encryption makes <code>WHERE email = ?</code> impossible. For the fields that are actually looked up, each table gets a second column with a keyed hash:</p>
+<pre><code><span class="k">def</span> blind_hash(kind, tenant_id, value):
+    normalized = normalize(kind, value)          <span class="c"># "" for empty values</span>
+    <span class="k">if not</span> normalized:
+        <span class="k">return</span> <span class="s">""</span>
+    msg = <span class="s">f"{kind}:{tenant_id}:{normalized}"</span>.encode()
+    <span class="k">return</span> hmac.new(HASH_KEY, msg, hashlib.sha256).hexdigest()   <span class="c"># 64 hex chars</span></code></pre>
+<p>Equality on the plain value becomes equality on the hash, which is a normal B-tree index lookup, the same shape as the plain index it replaces. Three details matter:</p>
+<ul>
+  <li><strong>It is an HMAC, not a plain hash.</strong> Phone numbers are a small space; a plain SHA-256 of every possible Indian mobile number takes minutes on one GPU. Without the key, the hash column is useless to an attacker.</li>
+  <li><strong>The tenant is in the input.</strong> The same email in two tenants produces two different hashes, so the hash column cannot be used to find one person across tenants.</li>
+  <li><strong>The kind names the value, not the column.</strong> A profile's <code>email_hash</code> and a message's <code>to_email_hash</code> both use kind <code>email</code>, so they are comparable without decrypting anything.</li>
+</ul>
+
+<h3>Normalize before hashing</h3>
+<p>Hashes only match if the inputs match exactly, so every kind is normalized first:</p>
+<ul>
+  <li>email: trimmed and lowercased, so <code>A@Example.com </code> and <code>a@example.com</code> match,</li>
+  <li>phone: converted to E.164 with India as the default region, so <code>9876500001</code> and <code>+919876500001</code> match,</li>
+  <li>names and other text: trimmed, whitespace collapsed, case-folded.</li>
+</ul>
+<p>The encrypted column keeps the original spelling, for display and for sending.</p>
+
+<h2>What you give up, and how to fail safely</h2>
+<p>A blind index supports exactly three questions: <em>equals</em>, <em>not equals</em>, and <em>has a value</em>. Everything else is gone for encrypted fields: substring search, <code>contains</code>, ranges, sorting.</p>
+<p>That broke real features, and each one needed a decision:</p>
+<ul>
+  <li><strong>Dashboard search</strong> became exact-match: a value with <code>@</code> is looked up as an email hash, a value that parses as a phone number as a phone hash. Partial search on emails and names is gone.</li>
+  <li><strong>Audience rules</strong> that used <code>contains</code> or ranges on encrypted fields are rejected when saved.</li>
+  <li><strong>Rules that were already saved</strong> with a removed operator <strong>fail closed</strong>: they match nobody, the preview shows the error, and any campaign or journey using them reports an issue. The alternative, silently matching everyone or skipping the condition, could message the wrong people.</li>
+  <li>A management command lists every rule that would break, so they could be fixed before the change went out.</li>
+</ul>
+<p>Free-form profile attributes are handled per tenant: each tenant marks which attribute keys hold personal data, and only those values are encrypted and hashed. A tenant cannot mark a key as personal if an existing rule depends on an operator that would stop working.</p>
+
+<h2>PII leaks through copies</h2>
+<p>Encrypting the profile table is the easy part. Personal data also gets <em>copied</em>, and every copy needs its own answer:</p>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Copy</th><th>Treatment</th></tr></thead>
+  <tbody>
+    <tr><td>Message tables (recipient, subject, body, tracked links)</td><td>Encrypted, with hash columns for the recipient</td></tr>
+    <tr><td>"Identify" events that update a profile</td><td>Store that a field changed (<code>"email": "[set]"</code>), never the value; the profile is the only place it lives</td></tr>
+    <tr><td>Provider error text and journey failures</td><td>Partially masked at write time: <code>as****@example.com</code>, <code>+91 98•••••210</code></td></tr>
+    <tr><td>Application logs</td><td>Masked at the call site, plus a log formatter that masks any email or Indian mobile number that slips through, URL-encoded ones included</td></tr>
+    <tr><td>Idempotency keys that contained a raw push token</td><td>Replaced by a SHA-256 of the token</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Partial masking was a deliberate choice over full redaction. Support staff can still tell which recipient an error was about, and failure reasons still group together in reports because the masking is consistent.</p>
+
+<h2>Keys</h2>
+<p>There are two independent keys, both separate from the framework's secret key and from the key that protects stored provider credentials:</p>
+<ul>
+  <li><strong>Encryption keys</strong> are a list, newest first. Decryption tries each one (<code>MultiFernet</code>), so rotation is: put a new key in front, restart, run a command that re-encrypts every stored value with the newest key, remove the old key. The same command has a <code>--check</code> mode that only reports whether every stored value can still be decrypted.</li>
+  <li><strong>The hash key</strong> is a single key. Changing it changes every hash, so lookups miss until every hash column is recomputed. It is rotated only if it leaks.</li>
+</ul>
+<p>Staging and production refuse to start without valid keys. Both come from a secrets manager in the same region as the data (ap-south-1). And one fact went into the restore runbook in bold: <strong>losing the encryption keys loses the data</strong>. A backup without its keys is ciphertext.</p>
+
+<h2>Rolling it out</h2>
+<ol>
+  <li>Add the hash columns and switch the field types. The new field reads a value without the <code>enc:v1:</code> prefix as plain text, so existing rows keep working before anything is encrypted.</li>
+  <li>Backfill in batches of 1,000 rows: encrypt each value, fill its hash. Already-prefixed values are skipped, so the migration can be re-run safely.</li>
+  <li>Move the indexes from the plain columns to the hash columns and drop the old ones.</li>
+</ol>
+<p>It shipped in four PRs: keys and profiles, per-tenant personal attributes, message tables, and finally the copies, error text and logs.</p>
+
+<h2>What it does not cover</h2>
+<p>Being precise about residual exposure matters more than the encryption itself:</p>
+<ul>
+  <li><strong>The external user id</strong> stays plain, because it is the join key for every analytics query on a partitioned events table. Some tenants use an email or phone number as that id. Hashing it is the next phase; until then, the advice to tenants is to send an opaque id.</li>
+  <li><strong>Custom event properties</strong> and <strong>task-queue payloads</strong> are not encrypted yet.</li>
+  <li><strong>The application itself</strong> sees plain text in memory and in dashboard responses. Role-based masking in the API handles the second part: lower roles see masked values, admins can reveal a field, and every reveal is written to an audit trail.</li>
+  <li><strong>Erasure</strong> still means deleting rows. Per-tenant keys for crypto-shredding were considered and left out.</li>
+</ul>
+
+<h2>Cost</h2>
+<p>Small by design. Fernet and HMAC-SHA256 each take microseconds per value. An identify request encrypts a handful of fields; a campaign decrypts one address per recipient while building sends. Hash lookups are B-tree lookups on 64-character columns, the same shape as the plain-text indexes they replaced.</p>
+
+<h2>Takeaways</h2>
+<ul>
+  <li>Encrypt in the application if your threat model includes dumps, backups or read-only database access.</li>
+  <li>Use randomized encryption for storage and a <strong>keyed</strong> hash, scoped by tenant and normalized, for lookups.</li>
+  <li>Decide up front which queries you will lose, and make old rules fail closed.</li>
+  <li>Hunt down the copies: events, error text, logs and idempotency keys leak more than the main table.</li>
+  <li>Write down what is still exposed. That list is what an auditor, and your future self, will ask for.</li>
+</ul>
+</article>
+</main>
+
+
+
+
+<footer><div class="wrap">© 2026 Yuvraj Bhogle · <a href="/">yuvrajbhogle.com</a></div></footer>
+</body>
+</html>
