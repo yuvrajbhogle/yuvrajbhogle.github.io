@@ -88,14 +88,15 @@ p+p{margin-top:14px}
 .card .kicker{font:500 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
 .card p{color:var(--muted);font-size:15px;margin-top:10px}
 .card .tags{padding:16px 0 14px}
-/* 3 cols: feature is 2x2 so 6 cards fill a 3x3 grid; 2 cols: feature and last card span both columns */
+/* 3 cols: 2x2 feature + 5 cards fill 3 rows, the wide card takes row 4; 2 cols: feature, pair and wide span both columns */
 .card.feature{grid-column:span 2;grid-row:span 2}
 .card.feature h3{font-size:1.375rem}
 .card.feature p{font-size:16px}
 .tags{display:flex;flex-wrap:wrap;gap:6px;list-style:none}
 .tags li{font:400 12px var(--mono);padding:4px 10px;border-radius:6px;background:var(--muted-bg);color:#CBD5E1}
-@media (max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}.card.feature{grid-row:auto}.grid>.card:last-child{grid-column:span 2}}
-@media (max-width:640px){.grid{grid-template-columns:1fr}.card.feature,.grid>.card:last-child{grid-column:auto}}
+.card.wide{grid-column:1/-1}
+@media (max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}.card.feature{grid-row:auto}.card.pair{grid-column:span 2}}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.card.feature,.card.pair{grid-column:auto}}
 
 /* stats */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
@@ -238,9 +239,9 @@ button.btn{font-family:inherit;cursor:pointer}
         <article class="card feature reveal" data-skills="python postgres distributed security">
           <p class="kicker">Sole engineer · 2026</p>
           <h3>In-house customer engagement platform</h3>
-          <p>Email, SMS, WhatsApp and Push with 17 provider integrations, replacing third-party SaaS. Exactly-once delivery via row locks, leases and fencing tokens; a visual journey engine with delays, fork/join branches and versioning; DPDP-aligned PII encryption with key rotation.</p>
+          <p>Email, SMS, WhatsApp and Push with 17 provider integrations, replacing third-party SaaS. Duplicate-safe sends via row locks, leases and fencing tokens; a visual journey engine with delays, fork/join branches and versioning; DPDP-aligned PII encryption with key rotation.</p>
           <ul class="tags"><li>Django 5.2</li><li>Celery</li><li>React + TS</li><li>pg_partman</li><li>Redis</li><li>~600 tests</li></ul>
-          <details open><summary>How it worked</summary><ul><li><b>Problem:</b> third-party engagement SaaS was costly and kept customer data outside our control.</li><li><b>Design:</b> split into an admin API and a high-throughput ingestion service, with Celery workers and Redis for caching and frequency caps.</li><li><b>Correctness:</b> row locks with leases and fencing tokens, so overlapping workers never send the same message twice.</li><li><b>Data:</b> moved the event store from ClickHouse to daily-partitioned PostgreSQL (pg_partman + pg_cron); PII encrypted per column, data kept in ap-south-1.</li></ul></details>
+          <details open><summary>How it worked</summary><ul><li><b>Problem:</b> third-party engagement SaaS was costly and kept customer data outside our control.</li><li><b>Design:</b> split into an admin API and a high-throughput ingestion service, with Celery workers and Redis for caching and frequency caps.</li><li><b>Correctness:</b> each send is claimed under a row lock with a lease and a fencing token, so retries and redeliveries reach the provider once and a stale worker cannot overwrite a newer result. <a href="/notes/exactly-once.html">Read the deep dive</a></li><li><b>Data:</b> moved the event store from ClickHouse to daily-partitioned PostgreSQL (pg_partman + pg_cron); PII encrypted per column, data kept in ap-south-1.</li></ul></details>
         </article>
         <article class="card reveal" data-skills="postgres python">
           <p class="kicker">Performance</p>
@@ -270,11 +271,18 @@ button.btn{font-family:inherit;cursor:pointer}
           <ul class="tags"><li>KYC/CKYC</li><li>Adapters</li><li>Rate limits</li></ul>
           <details><summary>How it worked</summary><ul><li><b>Pattern:</b> a configuration-driven adapter layer maps each vendor payload to one internal schema.</li><li><b>Resilience:</b> vendor chaining fails over to the next provider; we migrated vendors overnight during an outage with zero quote disruption.</li><li><b>Abuse:</b> per-series throttling and scrape-detection alerts on public APIs.</li></ul></details>
         </article>
-        <article class="card reveal" data-skills="python">
+        <article class="card pair reveal" data-skills="python">
           <p class="kicker">Research · IEEE 2020</p>
           <h3>Computer-vision smart mirror</h3>
           <p>Raspberry Pi mirror with real-time edge facial recognition and a virtual assistant. <a href="https://ieeexplore.ieee.org/document/9065793/" rel="noopener">Read the paper</a></p>
           <ul class="tags"><li>Python</li><li>OpenCV</li><li>IoT</li></ul>
+        </article>
+        <article class="card wide reveal" data-skills="python">
+          <p class="kicker">Internal tooling · sole author</p>
+          <h3>Catalogue crawler and record-matching tool</h3>
+          <p>Two internal tools I wrote alone. A crawler builds one vehicle catalogue (makes, model generations, variants and specs) from public sources. A matcher maps partner data files of up to 50 MB onto that catalogue and sends uncertain matches to a review queue.</p>
+          <ul class="tags"><li>Python</li><li>Flask + HTMX</li><li>Django</li><li>Fuzzy matching</li><li>LLM-assisted</li><li>~150 tests</li></ul>
+          <details><summary>How it worked</summary><ul><li><b>Problem:</b> every partner names the same vehicle differently ("M &amp; M" vs "Mahindra", the variant folded into the model name), so their files cannot be joined to one catalogue directly.</li><li><b>Matching:</b> canonical make keys, then model family and variant scored on name tokens, engine cc, fuel, seats, gearbox and model years; a contradicting fuel or cc caps the score.</li><li><b>Review:</b> confident, unambiguous matches (0.85 and up) map automatically; the uncertain band goes to a reviewer, and their decisions are reused when the same partner sends its next file. An optional LLM suggests a pick among the candidates for a person to confirm.</li><li><b>Runs:</b> uploads are processed by a background worker with a step-by-step log, so nobody waits on the page.</li></ul></details>
         </article>
       </div>
     </div>
