@@ -49,6 +49,8 @@ a:hover{text-decoration:underline;text-underline-offset:3px}
 .nav ul a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--muted);font-size:14px;border-radius:8px;transition:color .2s var(--ease),background .2s var(--ease)}
 .nav ul a:hover{color:var(--fg);background:var(--muted-bg);text-decoration:none}
 @media (max-width:640px){.nav ul .opt{display:none}.nav ul a{padding:0 10px}}
+@media (max-width:460px){.nav ul .opt-sm{display:none}.nav ul{gap:0}.nav ul a{padding:0 9px}}
+@media (max-width:340px){.brand{font-size:13px}.nav ul a{padding:0 6px;font-size:13px}}
 
 /* hero */
 .hero{display:grid;grid-template-columns:1fr auto;gap:48px;align-items:center;padding:88px 0 72px}
@@ -199,8 +201,9 @@ button.btn{font-family:inherit;cursor:pointer}
       <ul>
         <li><a href="#work">Work</a></li>
         <li class="opt"><a href="#about">About</a></li>
-        <li><a href="#experience">Experience</a></li>
+        <li class="opt-sm"><a href="#experience">Experience</a></li>
         <li class="opt"><a href="#skills">Skills</a></li>
+        <li><a href="/notes/">Notes</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
     </nav>

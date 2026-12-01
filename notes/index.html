@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes | Yuvraj Bhogle</title>
+<meta name="description" content="Engineering notes by Yuvraj Bhogle on PostgreSQL performance, distributed systems and backend platforms.">
+<link rel="canonical" href="https://yuvrajbhogle.com/notes/">
+<meta property="og:title" content="Notes | Yuvraj Bhogle">
+<meta property="og:url" content="https://yuvrajbhogle.com/notes/">
+<meta name="theme-color" content="#0F172A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F172A'/%3E%3Ctext x='32' y='41' font-family='monospace' font-size='26' font-weight='700' fill='%2322C55E' text-anchor='middle'%3EYB%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F172A;--card:#1B2336;--muted-bg:#272F42;--border:#334155;--border-strong:#475569;--fg:#F8FAFC;--body:#CBD5E1;--muted:#94A3B8;--accent:#22C55E;--bad:#EF4444;--warn:#F59E0B;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--body);font:400 17px/1.75 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px;border-radius:6px}
+.nav{border-bottom:1px solid var(--border)}
+.nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
+.brand{font:700 15px var(--mono);color:var(--fg);text-decoration:none}.brand span{color:var(--accent)}
+.nav a.back{font:500 14px var(--mono);color:var(--muted);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.nav a.back:hover{color:var(--fg)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+@media (min-width:768px){.wrap{padding:0 32px}}
+header.post{padding:56px 0 32px}
+.label{font:500 13px var(--mono);color:var(--accent)}
+h1{color:var(--fg);font-size:clamp(1.9rem,4.6vw,2.6rem);line-height:1.15;letter-spacing:-.02em;margin:10px 0 16px}
+.dek{color:var(--muted);font-size:1.15rem}
+.byline{font:400 13px var(--mono);color:var(--muted);margin-top:20px}
+article{padding-bottom:64px}
+h2{color:var(--fg);font-size:1.45rem;line-height:1.3;margin:48px 0 12px}
+h3{color:var(--fg);font-size:1.1rem;margin:28px 0 8px}
+p,ul,ol{margin:14px 0}
+ul,ol{padding-left:22px}
+li+li{margin-top:6px}
+strong{color:var(--fg)}
+code{font:500 .88em var(--mono);background:var(--muted-bg);color:var(--fg);padding:2px 6px;border-radius:5px}
+pre{background:#0B1220;border:1px solid var(--border);border-radius:10px;padding:16px 18px;overflow-x:auto;margin:18px 0;font:400 14px/1.6 var(--mono);color:#E2E8F0}
+pre code{background:none;padding:0;font:inherit;color:inherit}
+.c{color:#64748B}.k{color:#C4B5FD}.s{color:#86EFAC}
+.callout{border:1px solid var(--border);border-left:3px solid var(--accent);background:var(--card);border-radius:10px;padding:14px 18px;margin:22px 0}
+.callout.warn{border-left-color:var(--warn)}
+.callout p{margin:6px 0}
+figure{margin:26px 0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--fg);font-weight:600}
+.tablewrap{overflow-x:auto}
+footer{border-top:1px solid var(--border);padding:28px 0;color:var(--muted);font:400 13px var(--mono)}
+</style>
+<style>
+.notes{list-style:none;padding:0;margin:0 0 64px}
+.note+.note{margin-top:16px}
+.note a{display:block;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;text-decoration:none;color:var(--body);transition:border-color .2s,transform .2s}
+.note a:hover{border-color:var(--accent);transform:translateY(-2px)}
+.note h2{margin:8px 0 8px;font-size:1.3rem}
+.note p{margin:0}
+.note .byline{margin-top:12px}
+@media (prefers-reduced-motion:reduce){.note a{transition:none}.note a:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="brand" href="/">yuvraj<span>.</span>bhogle</a><a class="back" href="/">← home</a></div></header>
+<main class="wrap">
+<header class="post">
+  <p class="label">// notes</p>
+  <h1>Notes</h1>
+  <p class="dek">Write-ups of real systems I have built or worked on with my team. Names and internal details are left out; the engineering is not.</p>
+</header>
+<ul class="notes">
+  <li class="note">
+    <a href="/notes/slow-queries.html">
+      <p class="label">// PostgreSQL · Performance</p>
+      <h2>Clearing 48 slow Postgres queries in two weeks</h2>
+      <p>How a team of five ranked and fixed every slow query in a Django monolith: backward index scans, the LIMIT 21 trap, EXISTS over joins, and moving dashboards to a read replica.</p>
+      <p class="byline">7 min read</p>
+    </a>
+  </li>
+  <li class="note">
+    <a href="/notes/exactly-once.html">
+      <p class="label">// Distributed systems</p>
+      <h2>Sending every message once with Postgres leases and fencing tokens</h2>
+      <p>How retries, broker redeliveries and a recovery sweeper share one send claim without sending the same SMS or email twice.</p>
+      <p class="byline">7 min read</p>
+    </a>
+  </li>
+</ul>
+</main>
+<footer><div class="wrap">© 2026 Yuvraj Bhogle · <a href="/">yuvrajbhogle.com</a></div></footer>
+</body>
+</html>
