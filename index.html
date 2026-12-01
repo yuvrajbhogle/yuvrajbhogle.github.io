@@ -55,7 +55,7 @@ a:hover{text-decoration:underline;text-underline-offset:3px}
 .prompt{font:500 14px var(--mono);color:var(--accent);margin-bottom:16px}
 .prompt::after{content:"_";animation:blink 1.1s steps(1) infinite;margin-left:2px}
 @keyframes blink{50%{opacity:0}}
-h1{font-size:clamp(2.1rem,5.2vw,3.4rem);line-height:1.1;font-weight:700;letter-spacing:-.02em;max-width:18ch}
+h1{font-size:clamp(2.1rem,5.2vw,3.4rem);line-height:1.1;font-weight:700;letter-spacing:-.02em;max-width:22ch}
 h1 em{font-style:normal;color:var(--accent)}
 .lede{color:var(--muted);font-size:1.125rem;max-width:58ch;margin-top:20px}
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
@@ -87,7 +87,7 @@ p+p{margin-top:14px}
 .card:hover{border-color:var(--border-strong);transform:translateY(-2px)}
 .card .kicker{font:500 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
 .card p{color:var(--muted);font-size:15px;margin-top:10px}
-.card .tags{margin-top:auto;padding-top:16px}
+.card .tags{padding:16px 0 14px}
 /* 3 cols: feature is 2x2 so 6 cards fill a 3x3 grid; 2 cols: feature and last card span both columns */
 .card.feature{grid-column:span 2;grid-row:span 2}
 .card.feature h3{font-size:1.375rem}
@@ -131,6 +131,41 @@ p+p{margin-top:14px}
 footer{border-top:1px solid var(--border);padding:28px 0;color:var(--muted);font:400 13px var(--mono)}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 
+/* facts */
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:24px;max-width:560px;background:var(--border);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.facts div{background:var(--card);padding:12px 16px}
+.facts dt{font:500 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.facts dd{font-weight:600;font-size:15px;margin-top:2px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:1px;animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+@media (max-width:340px){.facts{grid-template-columns:1fr}}
+button.btn{font-family:inherit;cursor:pointer}
+.btn.ok{border-color:var(--accent);color:var(--accent)}
+
+/* filters */
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-12px 0 24px}
+.filters-label{font:500 13px var(--mono);color:var(--muted);margin-right:4px}
+.chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--border-strong);background:transparent;color:var(--muted);font:500 13px var(--sans);cursor:pointer;transition:all .2s var(--ease)}
+.chip:hover{color:var(--fg);border-color:var(--fg)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.card{transition:border-color .2s var(--ease),transform .2s var(--ease),opacity .3s var(--ease)}
+.card.dim{opacity:.28}
+.card.match{border-color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* details */
+.card details{padding-top:12px;border-top:1px dashed var(--border)}
+.card summary{cursor:pointer;font:500 13px var(--mono);color:var(--accent);list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:32px}
+.card summary::-webkit-details-marker{display:none}
+.card summary::before{content:"+";display:inline-block;width:14px}
+.card details[open] summary::before{content:"−"}
+.card details ul{margin:8px 0 0 16px;color:var(--muted);font-size:14px}
+.card details li+li{margin-top:6px}
+.card details b{color:var(--fg);font-weight:600}
+
+/* scroll-spy */
+.nav ul a[aria-current="true"]{color:var(--fg);background:var(--muted-bg)}
+
 /* reveal: only hides content when JS has run and motion is allowed */
 .js .reveal{opacity:0;transform:translateY(12px);transition:opacity .4s var(--ease),transform .4s var(--ease)}
 .js .reveal.in{opacity:1;transform:none}
@@ -138,7 +173,8 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
   html{scroll-behavior:auto}
   .prompt::after{animation:none}
   .js .reveal{opacity:1;transform:none;transition:none}
-  .card,.btn{transition:none}.card:hover{transform:none}
+  .card,.btn,.chip{transition:none}.card:hover{transform:none}
+  .dot{animation:none}
 }
 </style>
 </head>
@@ -167,12 +203,15 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
         <p class="prompt" aria-hidden="true">$ whoami</p>
         <h1>Yuvraj Bhogle. Software engineer building <em>backends that scale</em>.</h1>
         <p class="lede">7+ years designing and running backend and platform systems: distributed messaging, PostgreSQL performance, cloud infrastructure and secure data handling. Python, Django, PostgreSQL, AWS.</p>
-        <div class="meta">
-          <span class="pill"><span class="dot" aria-hidden="true"></span>Team Lead @ Coverstack</span>
-          <span class="pill">Bengaluru, India</span>
-        </div>
+        <dl class="facts" aria-label="At a glance">
+          <div><dt>Current</dt><dd><span class="dot" aria-hidden="true"></span>Team Lead, Coverstack</dd></div>
+          <div><dt>Experience</dt><dd>7+ years</dd></div>
+          <div><dt>Based in</dt><dd>Bengaluru, India</dd></div>
+          <div><dt>Core stack</dt><dd>Python · Django · PostgreSQL · AWS</dd></div>
+        </dl>
         <div class="btns">
           <a class="btn primary" href="mailto:bhogleyuvraj@yahoo.in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4.2-8 5-8-5V6l8 5 8-5v2.2z"/></svg>Email me</a>
+          <button class="btn" type="button" id="copy-email" data-email="bhogleyuvraj@yahoo.in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg><span>Copy email</span></button>
           <a class="btn" href="https://www.linkedin.com/in/yuvrajbhogle" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>LinkedIn</a>
           <a class="btn" href="https://github.com/yuvrajbhogle" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.6.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg>GitHub</a>
         </div>
@@ -185,38 +224,53 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
     <div class="wrap">
       <p class="label">// selected work</p>
       <h2 id="work-h">Things I have built and run</h2>
+      <div class="filters" role="group" aria-label="Filter work by skill">
+        <span class="filters-label">Filter by skill</span>
+        <button type="button" class="chip" aria-pressed="true" data-filter="all">All</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="python">Python / Django</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="postgres">PostgreSQL</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="aws">AWS</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="distributed">Distributed systems</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="security">Security</button>
+      </div>
+      <p class="sr-only" id="filter-status" aria-live="polite"></p>
       <div class="grid">
-        <article class="card feature reveal">
+        <article class="card feature reveal" data-skills="python postgres distributed security">
           <p class="kicker">Sole engineer · 2026</p>
           <h3>In-house customer engagement platform</h3>
           <p>Email, SMS, WhatsApp and Push with 17 provider integrations, replacing third-party SaaS. Exactly-once delivery via row locks, leases and fencing tokens; a visual journey engine with delays, fork/join branches and versioning; DPDP-aligned PII encryption with key rotation.</p>
           <ul class="tags"><li>Django 5.2</li><li>Celery</li><li>React + TS</li><li>pg_partman</li><li>Redis</li><li>~600 tests</li></ul>
+          <details open><summary>How it worked</summary><ul><li><b>Problem:</b> third-party engagement SaaS was costly and kept customer data outside our control.</li><li><b>Design:</b> split into an admin API and a high-throughput ingestion service, with Celery workers and Redis for caching and frequency caps.</li><li><b>Correctness:</b> row locks with leases and fencing tokens, so overlapping workers never send the same message twice.</li><li><b>Data:</b> moved the event store from ClickHouse to daily-partitioned PostgreSQL (pg_partman + pg_cron); PII encrypted per column, data kept in ap-south-1.</li></ul></details>
         </article>
-        <article class="card reveal">
+        <article class="card reveal" data-skills="postgres python">
           <p class="kicker">Performance</p>
           <h3>PostgreSQL performance programme</h3>
           <p>Resolved 39 of 40 slow production queries (1.9 s to 37 min) with ORM rewrites, Redis caching, precomputed payload tables and read-replica routing.</p>
           <ul class="tags"><li>PostgreSQL</li><li>Redis</li><li>Replicas</li></ul>
+          <details><summary>How it worked</summary><ul><li><b>Method:</b> ranked the 40 slowest production queries by total time, not just worst case.</li><li><b>Fixes:</b> ORM rewrites to kill N+1s, Redis cache for hot reference data, precomputed payload tables, reporting reads routed to a replica.</li><li><b>Result:</b> 39 of 40 resolved; the worst had taken 37 minutes.</li></ul></details>
         </article>
-        <article class="card reveal">
+        <article class="card reveal" data-skills="python">
           <p class="kicker">Platform</p>
           <h3>HTMX modernisation</h3>
           <p>Moved quote and proposal journeys to Django + HTMX + Alpine.js across 4 tenants. With AI-assisted workflows, delivery went from 3 weeks to 1.5.</p>
           <ul class="tags"><li>HTMX</li><li>Alpine.js</li><li>Tailwind</li></ul>
+          <details><summary>How it worked</summary><ul><li><b>Problem:</b> a decoupled frontend meant every journey change touched two codebases.</li><li><b>Approach:</b> server-rendered HTMX partials with Alpine.js for small client state, shared across 4 white-label tenants.</li><li><b>Result:</b> feature delivery went from 3 weeks to 1.5 weeks.</li></ul></details>
         </article>
-        <article class="card reveal">
+        <article class="card reveal" data-skills="aws">
           <p class="kicker">Infrastructure</p>
           <h3>Per-tenant AWS on CDK</h3>
           <p>Operate per-tenant stacks, onboarded 2 enterprise tenants, cut idle compute with scheduled ASG scaling. ChatOps Slack bot for VPN-less deploys.</p>
           <ul class="tags"><li>AWS CDK</li><li>EC2/ASG</li><li>RDS</li><li>WAF</li></ul>
+          <details><summary>How it worked</summary><ul><li><b>Setup:</b> one CDK stack per tenant: EC2/ASG behind ALB, RDS, ElastiCache, CloudFront and WAF.</li><li><b>Cost:</b> ASGs scale down 21:00 to 09:00 and track 50% CPU; AMI builds fall back from spot to on-demand.</li><li><b>Ops:</b> a Slack bot runs cdk diff/deploy without VPN access.</li></ul></details>
         </article>
-        <article class="card reveal">
+        <article class="card reveal" data-skills="python distributed security">
           <p class="kicker">Integrations</p>
           <h3>Third-party and compliance integrations</h3>
           <p>Integrated 27 partner API packages end to end and shipped KYC flows across 21+ partners under a regulatory deadline. Vendor failover kept the product live through an upstream outage.</p>
           <ul class="tags"><li>KYC/CKYC</li><li>Adapters</li><li>Rate limits</li></ul>
+          <details><summary>How it worked</summary><ul><li><b>Pattern:</b> a configuration-driven adapter layer maps each vendor payload to one internal schema.</li><li><b>Resilience:</b> vendor chaining fails over to the next provider; we migrated vendors overnight during an outage with zero quote disruption.</li><li><b>Abuse:</b> per-series throttling and scrape-detection alerts on public APIs.</li></ul></details>
         </article>
-        <article class="card reveal">
+        <article class="card reveal" data-skills="python">
           <p class="kicker">Research · IEEE 2020</p>
           <h3>Computer-vision smart mirror</h3>
           <p>Raspberry Pi mirror with real-time edge facial recognition and a virtual assistant. <a href="https://ieeexplore.ieee.org/document/9065793/" rel="noopener">Read the paper</a></p>
@@ -235,10 +289,10 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
         <p>My work is mostly exactly-once messaging, PostgreSQL performance, per-tenant AWS infrastructure and DPDP Act 2023 aligned data handling. Before Coverstack I built CRM and ERP systems in Java Spring MVC and AngularJS, plus an MQTT broker for real-time IoT alerts.</p>
       </div>
       <div class="stats">
-        <div class="stat reveal"><b>7+</b><span>years in engineering</span></div>
-        <div class="stat reveal"><b>10+</b><span>white-label tenants, one codebase</span></div>
-        <div class="stat reveal"><b>~230</b><span>production incidents resolved</span></div>
-        <div class="stat reveal"><b>39/40</b><span>slow Postgres queries resolved</span></div>
+        <div class="stat reveal"><b data-count>7+</b><span>years in engineering</span></div>
+        <div class="stat reveal"><b data-count>10+</b><span>white-label tenants, one codebase</span></div>
+        <div class="stat reveal"><b data-count>~230</b><span>production incidents resolved</span></div>
+        <div class="stat reveal"><b data-count>39/40</b><span>slow Postgres queries resolved</span></div>
       </div>
     </div>
   </section>
@@ -333,12 +387,68 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 
 <script>
 (function () {
+  var cb = document.getElementById('copy-email');
+  cb.addEventListener('click', function () {
+    var label = cb.querySelector('span'), email = cb.dataset.email;
+    function done(ok) {
+      label.textContent = ok ? 'Copied!' : email; cb.classList.toggle('ok', ok);
+      setTimeout(function () { label.textContent = 'Copy email'; cb.classList.remove('ok'); }, 2000);
+    }
+    if (navigator.clipboard) navigator.clipboard.writeText(email).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  });
+
+  // skill filter dims non-matching cards instead of hiding them, so the grid keeps its shape
+  var chips = document.querySelectorAll('.chip'), cards = document.querySelectorAll('#work .card'), status = document.getElementById('filter-status');
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var f = chip.dataset.filter, n = 0;
+      chips.forEach(function (c) { c.setAttribute('aria-pressed', c === chip); });
+      cards.forEach(function (card) {
+        var hit = f === 'all' || card.dataset.skills.split(' ').indexOf(f) > -1;
+        if (hit) n++;
+        card.classList.toggle('dim', !hit);
+        card.classList.toggle('match', hit && f !== 'all');
+      });
+      status.textContent = f === 'all' ? 'Showing all projects' : n + ' projects use ' + chip.textContent;
+    });
+  });
+
+  var links = {};
+  document.querySelectorAll('.nav ul a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting || !links[e.target.id]) return;
+        Object.keys(links).forEach(function (k) { links[k].removeAttribute('aria-current'); });
+        links[e.target.id].setAttribute('aria-current', 'true');
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    document.querySelectorAll('main section[id]').forEach(function (s) { spy.observe(s); });
+  }
+})();
+(function () {
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   document.documentElement.classList.add('js');
   var io = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
   }, { rootMargin: '0px 0px -8% 0px' });
   document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+
+  // count-up animates the first number in each stat once it scrolls into view
+  var co = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      co.unobserve(e.target);
+      var el = e.target, text = el.textContent, m = text.match(/\d+/), target = +m[0], t0 = performance.now();
+      (function tick(now) {
+        var k = Math.min(1, (now - t0) / 900), v = Math.round(target * (1 - Math.pow(1 - k, 3)));
+        el.textContent = text.replace(m[0], v);
+        if (k < 1) requestAnimationFrame(tick);
+      })(t0);
+    });
+  }, { threshold: .6 });
+  document.querySelectorAll('[data-count]').forEach(function (el) { co.observe(el); });
 })();
 </script>
 </body>

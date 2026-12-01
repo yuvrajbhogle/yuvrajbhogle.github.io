@@ -27,9 +27,9 @@ kbd{border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;pad
 </style>
 </head>
 <body>
-<p class="prompt">$ curl -I this-page → 404 Not Found</p>
-<h1>This route doesn't exist. Neither does the packet's.</h1>
-<p class="sub">A lost data packet is trying to get home. Help it dodge the bugs and broken links on the way.</p>
+<p class="prompt" id="m-prompt">$ curl -I this-page → 404 Not Found</p>
+<h1 id="m-title">This route doesn't exist. Neither does the packet's.</h1>
+<p class="sub" id="m-sub">A lost data packet is trying to get home. Help it dodge the bugs and broken links on the way.</p>
 
 <div class="game">
   <div class="hud"><span>hops <b id="score">0</b></span><span>best <b id="best">0</b></span></div>
@@ -39,6 +39,24 @@ kbd{border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;pad
 <a class="home" href="/">cd ~ (back to homepage)</a>
 
 <script>
+(function () {
+  // a different message on every load; the first one in the HTML is the no-JS fallback
+  var M = [
+    ['$ curl -I this-page → 404 Not Found', "This route doesn't exist. Neither does the packet's.", 'A lost data packet is trying to get home. Help it dodge the bugs and broken links on the way.'],
+    ['$ SELECT * FROM pages WHERE url = :this;', '(0 rows)', 'I tuned 39 of 40 slow queries, but no index can find a page that was never written.'],
+    ['$ git log -- this-page.html', 'fatal: no such path in history.', 'Either it never existed or someone force-pushed. Play a round while you think about it.'],
+    ['$ dig this-page', 'NXDOMAIN energy.', 'The page you asked for resolved to nowhere. The packet below is just as lost.'],
+    ['$ redis-cli GET this-page', '(nil)', 'Cache miss, origin miss, everything miss. At least the game hits.'],
+    ['$ celery inspect active', 'No tasks are running this page.', 'It was retried 3 times with exponential backoff and still did not exist.'],
+    ['$ python -c "import this_page"', "ModuleNotFoundError: No module named 'this_page'", 'Did you mean: homepage? Or a quick game first.'],
+    ['$ ping this-page', 'Request timeout for icmp_seq 0', 'Packet loss: 100%. Help this one make it further than that.']
+  ];
+  var m = M[Math.floor(Math.random() * M.length)];
+  document.getElementById('m-prompt').textContent = m[0];
+  document.getElementById('m-title').textContent = m[1];
+  document.getElementById('m-sub').textContent = m[2];
+  document.title = m[1] + ' | 404';
+})();
 (function () {
   var c = document.getElementById('c'), x = c.getContext('2d');
   var W = c.width, H = c.height, GROUND = H - 34;
