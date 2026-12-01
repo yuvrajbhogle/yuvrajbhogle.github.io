@@ -266,9 +266,9 @@ button.btn{font-family:inherit;cursor:pointer}
         <article class="card reveal" data-skills="postgres python">
           <p class="kicker">Performance</p>
           <h3>PostgreSQL performance programme</h3>
-          <p>Resolved 39 of 40 slow production queries (1.9 s to 37 min) with ORM rewrites, Redis caching, precomputed payload tables and read-replica routing.</p>
+          <p>Led a two-week clean-up of 48 slow production queries with a team of five: one ticket per query, ranked by total database time. 29 PRs fixed them and moved 35 dashboard pages to a read replica.</p>
           <ul class="tags"><li>PostgreSQL</li><li>Redis</li><li>Replicas</li></ul>
-          <details><summary>How it worked</summary><ul><li><b>Method:</b> ranked the 40 slowest production queries by total time, not just worst case.</li><li><b>Fixes:</b> ORM rewrites to kill N+1s, Redis cache for hot reference data, precomputed payload tables, reporting reads routed to a replica.</li><li><b>Result:</b> 39 of 40 resolved; the worst had taken 37 minutes.</li></ul></details>
+          <details><summary>How it worked</summary><ul><li><b>Method:</b> ranked every slow query in a pgBadger report by total time (duration × runs), not worst case, and filed one ticket per query shape.</li><li><b>Fixes:</b> backward index scans, a Django <code>LIMIT 21</code> plan flip on JSONB, EXISTS instead of joins, batched aggregates, concurrent and partial indexes.</li><li><b>Result:</b> all 48 closed in 29 PRs; I wrote or co-wrote 7, including the read-replica routing. <a href="/notes/slow-queries.html">Read the deep dive</a></li></ul></details>
         </article>
         <article class="card reveal" data-skills="python">
           <p class="kicker">Platform</p>
@@ -320,7 +320,7 @@ button.btn{font-family:inherit;cursor:pointer}
         <div class="stat reveal"><b data-count>7+</b><span>years in engineering</span></div>
         <div class="stat reveal"><b data-count>10+</b><span>white-label tenants, one codebase</span></div>
         <div class="stat reveal"><b data-count>~230</b><span>production incidents resolved</span></div>
-        <div class="stat reveal"><b data-count>39/40</b><span>slow Postgres queries resolved</span></div>
+        <div class="stat reveal"><b data-count>48</b><span>slow Postgres queries fixed with my team</span></div>
       </div>
     </div>
   </section>
@@ -335,7 +335,7 @@ button.btn{font-family:inherit;cursor:pointer}
           <h3>Team Lead <span class="org">· Coverstack Technologies</span></h3>
           <ul>
             <li>Lead 7 engineers in Motor Insurance and own end-to-end backend architecture; mentor 3 developers in Health.</li>
-            <li>Built the customer engagement platform, the PostgreSQL performance programme and DPDP-aligned PII encryption.</li>
+            <li>Built the customer engagement platform and DPDP-aligned PII encryption; led the PostgreSQL performance programme.</li>
             <li>Run an internal Capture The Flag platform that trains engineers on API security.</li>
           </ul>
         </li>

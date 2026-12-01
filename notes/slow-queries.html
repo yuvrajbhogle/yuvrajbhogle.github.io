@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clearing 48 slow Postgres queries in two weeks | Yuvraj Bhogle</title>
+<meta name="description" content="How a team of five triaged and fixed 48 slow production PostgreSQL queries in a Django monolith: ranking by total time, backward index scans, the LIMIT 21 trap, EXISTS over joins, and moving reads to a replica.">
+<link rel="canonical" href="https://yuvrajbhogle.com/notes/slow-queries.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Clearing 48 slow Postgres queries in two weeks">
+<meta property="og:description" content="Ranking by total time, backward index scans, the LIMIT 21 trap and other patterns from a two-week query clean-up.">
+<meta property="og:url" content="https://yuvrajbhogle.com/notes/slow-queries.html">
+<meta name="theme-color" content="#0F172A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F172A'/%3E%3Ctext x='32' y='41' font-family='monospace' font-size='26' font-weight='700' fill='%2322C55E' text-anchor='middle'%3EYB%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F172A;--card:#1B2336;--muted-bg:#272F42;--border:#334155;--border-strong:#475569;--fg:#F8FAFC;--body:#CBD5E1;--muted:#94A3B8;--accent:#22C55E;--bad:#EF4444;--warn:#F59E0B;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--body);font:400 17px/1.75 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px;border-radius:6px}
+.nav{border-bottom:1px solid var(--border)}
+.nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
+.brand{font:700 15px var(--mono);color:var(--fg);text-decoration:none}.brand span{color:var(--accent)}
+.nav a.back{font:500 14px var(--mono);color:var(--muted);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.nav a.back:hover{color:var(--fg)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+@media (min-width:768px){.wrap{padding:0 32px}}
+header.post{padding:56px 0 32px}
+.label{font:500 13px var(--mono);color:var(--accent)}
+h1{color:var(--fg);font-size:clamp(1.9rem,4.6vw,2.6rem);line-height:1.15;letter-spacing:-.02em;margin:10px 0 16px}
+.dek{color:var(--muted);font-size:1.15rem}
+.byline{font:400 13px var(--mono);color:var(--muted);margin-top:20px}
+article{padding-bottom:64px}
+h2{color:var(--fg);font-size:1.45rem;line-height:1.3;margin:48px 0 12px}
+h3{color:var(--fg);font-size:1.1rem;margin:28px 0 8px}
+p,ul,ol{margin:14px 0}
+ul,ol{padding-left:22px}
+li+li{margin-top:6px}
+strong{color:var(--fg)}
+code{font:500 .88em var(--mono);background:var(--muted-bg);color:var(--fg);padding:2px 6px;border-radius:5px}
+pre{background:#0B1220;border:1px solid var(--border);border-radius:10px;padding:16px 18px;overflow-x:auto;margin:18px 0;font:400 14px/1.6 var(--mono);color:#E2E8F0}
+pre code{background:none;padding:0;font:inherit;color:inherit}
+.c{color:#64748B}.k{color:#C4B5FD}.s{color:#86EFAC}
+.callout{border:1px solid var(--border);border-left:3px solid var(--accent);background:var(--card);border-radius:10px;padding:14px 18px;margin:22px 0}
+.callout.warn{border-left-color:var(--warn)}
+.callout p{margin:6px 0}
+figure{margin:26px 0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--fg);font-weight:600}
+.tablewrap{overflow-x:auto}
+footer{border-top:1px solid var(--border);padding:28px 0;color:var(--muted);font:400 13px var(--mono)}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="brand" href="/">yuvraj<span>.</span>bhogle</a><a class="back" href="/#work">← back to work</a></div></header>
+
+<main class="wrap">
+<header class="post">
+  <p class="label">// notes · postgresql</p>
+  <h1>Clearing 48 slow Postgres queries in two weeks</h1>
+  <p class="dek">How five engineers worked through every slow query in a large Django monolith: how we picked the order, the six patterns behind most of them, and why the fix was often in Python, not in an index.</p>
+  <p class="byline">Yuvraj Bhogle · 7 min read</p>
+</header>
+
+<article>
+<h2>The setup</h2>
+<p>The application is a long-lived, multi-tenant Django monolith on PostgreSQL: quote and policy flows, background pollers that talk to partner APIs, CRM screens and internal dashboards. Nothing was down, but the database spent a lot of time on a long tail of queries nobody had looked at in years.</p>
+<p>I ran the clean-up: pulled the data, filed one ticket per query, and split the work across the team. <strong>Five of us shipped 29 pull requests over two weeks</strong> and closed all 48 query tickets, plus one for moving dashboard reads to a replica and one for a caller that should not have been running the query at all. I wrote or co-wrote seven of those PRs. This note is about what we learned, not who fixed what.</p>
+
+<h2>Step 1: rank by total time, not by the slowest run</h2>
+<p>The input was a pgBadger report from the primary. The instinct is to sort by the slowest single query. We sorted by <strong>total time</strong> instead: duration × number of runs.</p>
+<p>That changed the list completely. The top item never had a slow run. It was a retention job deleting old rows in 1,000-row chunks: <strong>4,829 runs, 8 h 50 min of database time</strong> in the report window. A lookup that took 5 minutes in a single run, and never again, ranked far lower.</p>
+<p>Every ticket title carried the query shape, the total time and the run count, for example <code>events: latest by product + tracker (1h05m total, 912 runs)</code>. That made the priority obvious without opening the ticket, and it let people pick work in order.</p>
+
+<div class="callout">
+  <p><strong>Rule of thumb:</strong> before writing a fix, run <code>EXPLAIN (ANALYZE, BUFFERS)</code> on a replica for the exact query from the log, and put the numbers in the PR. The plan, not the ORM code, tells you what is actually slow.</p>
+</div>
+
+<h2>Pattern 1: <code>ORDER BY … DESC LIMIT 1</code> that scans the whole table</h2>
+<p>The most common shape was "latest row for this thing":</p>
+<pre><code>Event.objects.filter(ticket_id=t).order_by(<span class="s">"-created_on"</span>, <span class="s">"-id"</span>).first()</code></pre>
+<p>On PostgreSQL 13+, the planner often chooses to walk the <code>created_on</code> index backwards, with an Incremental Sort, and stop at the first row that matches the filter. That is fast when a match is near the top. When the ticket has <strong>no matching row</strong>, it walks the entire index. Same query, same plan, milliseconds or minutes depending on the data.</p>
+<p>Two fixes, depending on how many rows the filter returns:</p>
+<ul>
+  <li><strong>Small result set:</strong> drop <code>ORDER BY</code> and <code>LIMIT</code>, let Postgres use the index on the filter column, and pick the newest row in Python. It sounds backwards, but fetching 40 rows and calling <code>max()</code> beats scanning millions.</li>
+  <li><strong>Hot path with a fixed filter:</strong> add a partial index that matches the filter and the order, so the "latest" lookup is an index-only scan. One of these took a 26-second cold query down to an index read.</li>
+</ul>
+
+<h2>Pattern 2: the <code>LIMIT 21</code> that Django adds to <code>.get()</code></h2>
+<p>This one was new to most of us. Django's <code>.get()</code> adds <code>LIMIT 21</code> so it can report "more than 20 objects returned". On a JSONB containment filter:</p>
+<pre><code>Payment.objects.get(payload__contains={<span class="s">"reference"</span>: ref})</code></pre>
+<p>the <code>LIMIT</code> can tip the planner from the GIN index on <code>payload</code> to a <strong>sequential scan</strong>, betting it will find a match early. It did not: up to <strong>50.6 s</strong> for one payment callback. The fix was a small helper that runs the same filter without <code>LIMIT</code> and raises <code>DoesNotExist</code> / <code>MultipleObjectsReturned</code> exactly as <code>.get()</code> does, plus an explicit guard so an empty value never loads every row.</p>
+
+<h2>Pattern 3: load everything, filter in Python</h2>
+<p>Several background pollers checked the status of pending inspections with a partner API. Each one loaded every transaction for that partner in the lookback window, <em>all columns, including large JSON payloads</em>, and then skipped almost all of them in a Python loop.</p>
+<p>The fix moved the filter into SQL with <code>EXISTS</code>:</p>
+<pre><code>pending = Inspection.objects.filter(transaction=OuterRef(<span class="s">"pk"</span>), status=<span class="s">"PENDING"</span>)
+Transaction.objects.filter(insurer=i, created_on__gte=since).filter(Exists(pending))</code></pre>
+<p>Measured at 31 ms on production data. The rewrite also fixed a real bug: the old version used an inner join, so a transaction with two pending inspections came back twice and was polled twice, which in one flow created a duplicate record. <code>EXISTS</code> returns each row once.</p>
+
+<h2>Pattern 4: one query per row</h2>
+<p>A report computed "most frequent IP address" for each quote with a separate <code>GROUP BY</code> query per quote, about 3.1 s each. We built the whole map once, 500 trackers per query, on the replica. Classic N+1, just with an aggregate instead of a foreign key.</p>
+
+<h2>Pattern 5: missing or misconfigured indexes</h2>
+<p>About a third of the tickets were plain missing indexes on columns used for date ranges and lookups. Two details mattered more than the indexes themselves:</p>
+<ul>
+  <li><strong>Build them concurrently.</strong> Every index went in with <code>AddIndexConcurrently</code> (<code>CREATE INDEX CONCURRENTLY</code>) in its own non-atomic migration, so inserts on busy tables were never blocked during the build.</li>
+  <li><strong>Check write-heavy GIN indexes.</strong> Inserts into a large request-log table took 1.3 to 4 s now and then. By default a GIN index collects new entries in a 4 MB pending list, and the insert that overflows the list merges it into the main index before returning. Autovacuum would only do that merge after tens of millions of inserts, so ordinary inserts paid for it. Setting <code>fastupdate = off</code> on that index is a metadata change with no rebuild, and each insert now writes its own entries directly.</li>
+</ul>
+
+<h2>Pattern 6: don't run the query at all</h2>
+<p>Some of the best fixes deleted work:</p>
+<ul>
+  <li>a quote-failure lookup ran on every results poll, up to 21 times per quote, even when the page showed no failure reasons; now it is skipped in that case,</li>
+  <li>a state list that rarely changes was cached instead of recomputed per request,</li>
+  <li>a payment-status check kept polling for 25 hours after the payment had completed; the fix was in the caller, not the query.</li>
+</ul>
+
+<h2>Moving dashboards to the read replica</h2>
+<p>Internal admin and support pages ran heavy read-only queries on the primary. We moved <strong>30 admin pages and 5 support pages</strong> to the replica with a view decorator, and the details were where the risk was:</p>
+<ul>
+  <li>The decorator loads the user, session and permissions <strong>from the primary</strong> before switching, so a fresh login or a revoked permission is never delayed by replica lag.</li>
+  <li>Pages that write, and pages read right after a write (upload status, edit pages, success pages), stay on the primary. Otherwise a user saves something and does not see it.</li>
+  <li>An existing "force this read to a database" helper used to <em>clear</em> the routing when it finished, which silently sent the rest of a replica view back to the primary. It now restores whatever was active before.</li>
+</ul>
+
+<h2>Summary</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td>"Latest row" query fast for some ids, minutes for others</td><td>Backward index scan when nothing matches</td><td>Drop ORDER BY/LIMIT and pick in Python, or a partial index</td></tr>
+    <tr><td><code>.get()</code> on JSONB is slow, <code>.filter()</code> is fast</td><td>Django's <code>LIMIT 21</code> flips the plan to a seq scan</td><td>Filter without LIMIT, keep <code>.get()</code> semantics</td></tr>
+    <tr><td>Poller reads huge rows and skips most</td><td>Filtering in Python</td><td><code>EXISTS</code> in SQL, select only what the loop reads</td></tr>
+    <tr><td>Report runs the same query per row</td><td>N+1 aggregate</td><td>One batched query, on the replica</td></tr>
+    <tr><td>Slow inserts on a JSON log table</td><td>GIN <code>fastupdate</code> flushes</td><td>Turn <code>fastupdate</code> off on that index</td></tr>
+    <tr><td>Heavy reads on the primary</td><td>Dashboards never routed</td><td>Replica decorator, auth from primary, writes stay put</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>What I would do again</h2>
+<ul>
+  <li><strong>One ticket per query shape, with total time and run count in the title.</strong> It turned a vague "the DB is slow" into a queue anyone could pick from.</li>
+  <li><strong>Numbers in the PRs.</strong> Plans and timings made reviews about evidence, not ORM style.</li>
+  <li><strong>Look at the caller before the query.</strong> The cheapest query is the one that does not run.</li>
+  <li><strong>Spread the work.</strong> Five people now recognise these patterns on sight, which lasts longer than any single index.</li>
+</ul>
+</article>
+</main>
+
+
+
+<footer><div class="wrap">© 2026 Yuvraj Bhogle · <a href="/">yuvrajbhogle.com</a></div></footer>
+</body>
+</html>
