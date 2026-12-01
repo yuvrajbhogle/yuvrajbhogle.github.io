@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor integrations as data | Yuvraj Bhogle</title>
+<meta name="description" content="Running vendors' Postman collections in production: a trimmed postpy2 runner, JSON response mapping, outcome logging, not paying twice, and ordered vendor failover.">
+<link rel="canonical" href="https://yuvrajbhogle.com/notes/vendor-integrations-as-data.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Vendor integrations as data">
+<meta property="og:description" content="Postman collections as configuration, a trimmed runner, and ordered vendor failover.">
+<meta property="og:url" content="https://yuvrajbhogle.com/notes/vendor-integrations-as-data.html">
+<meta name="theme-color" content="#0F172A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F172A'/%3E%3Ctext x='32' y='41' font-family='monospace' font-size='26' font-weight='700' fill='%2322C55E' text-anchor='middle'%3EYB%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F172A;--card:#1B2336;--muted-bg:#272F42;--border:#334155;--border-strong:#475569;--fg:#F8FAFC;--body:#CBD5E1;--muted:#94A3B8;--accent:#22C55E;--bad:#EF4444;--warn:#F59E0B;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--body);font:400 17px/1.75 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px;border-radius:6px}
+.nav{border-bottom:1px solid var(--border)}
+.nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
+.brand{font:700 15px var(--mono);color:var(--fg);text-decoration:none}.brand span{color:var(--accent)}
+.nav a.back{font:500 14px var(--mono);color:var(--muted);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.nav a.back:hover{color:var(--fg)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+@media (min-width:768px){.wrap{padding:0 32px}}
+header.post{padding:56px 0 32px}
+.label{font:500 13px var(--mono);color:var(--accent)}
+h1{color:var(--fg);font-size:clamp(1.9rem,4.6vw,2.6rem);line-height:1.15;letter-spacing:-.02em;margin:10px 0 16px}
+.dek{color:var(--muted);font-size:1.15rem}
+.byline{font:400 13px var(--mono);color:var(--muted);margin-top:20px}
+article{padding-bottom:64px}
+h2{color:var(--fg);font-size:1.45rem;line-height:1.3;margin:48px 0 12px}
+h3{color:var(--fg);font-size:1.1rem;margin:28px 0 8px}
+p,ul,ol{margin:14px 0}
+ul,ol{padding-left:22px}
+li+li{margin-top:6px}
+strong{color:var(--fg)}
+code{font:500 .88em var(--mono);background:var(--muted-bg);color:var(--fg);padding:2px 6px;border-radius:5px}
+pre{background:#0B1220;border:1px solid var(--border);border-radius:10px;padding:16px 18px;overflow-x:auto;margin:18px 0;font:400 14px/1.6 var(--mono);color:#E2E8F0}
+pre code{background:none;padding:0;font:inherit;color:inherit}
+.c{color:#64748B}.k{color:#C4B5FD}.s{color:#86EFAC}
+.callout{border:1px solid var(--border);border-left:3px solid var(--accent);background:var(--card);border-radius:10px;padding:14px 18px;margin:22px 0}
+.callout.warn{border-left-color:var(--warn)}
+.callout p{margin:6px 0}
+figure{margin:26px 0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--fg);font-weight:600}
+.tablewrap{overflow-x:auto}
+footer{border-top:1px solid var(--border);padding:28px 0;color:var(--muted);font:400 13px var(--mono)}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="brand" href="/">yuvraj<span>.</span>bhogle</a><a class="back" href="/notes/">← all notes</a></div></header>
+
+<main class="wrap">
+<header class="post">
+  <p class="label">// notes · integrations</p>
+  <h1>Vendor integrations as data</h1>
+  <p class="dek">How adding a new API vendor became a configuration change instead of a release: the vendor's own Postman collection stored in the database, a trimmed-down runner to execute it, JSON mapping for responses, and an ordered failover chain.</p>
+  <p class="byline">Yuvraj Bhogle · 6 min read</p>
+</header>
+
+<article>
+<h2>The problem</h2>
+<p>Our quote flow looks up vehicle details from a registration number through third-party registry vendors. There is more than one vendor, different partner channels use different ones, and vendors change their APIs, raise prices or go down.</p>
+<p>The usual approach is to write each vendor as code: a client class, request building, response parsing, tests and a release. Then adding or switching a vendor waits for a deploy, and during a vendor outage that is far too slow.</p>
+<p>The observation that changed the design: <strong>many API vendors already ship a Postman collection</strong>. The request shapes, headers, auth and example bodies are already written down, in a machine-readable format. So instead of translating the collection into code, we store it and run it.</p>
+
+<h2>The shape of a vendor record</h2>
+<p>A vendor is a database row holding JSON, editable from the internal admin:</p>
+<ul>
+  <li><strong>The Postman collection</strong>, exactly as exported, with <code>{{variables}}</code> for anything dynamic.</li>
+  <li><strong>A map per lookup type</strong>: which request in the collection to call, the variables per environment (staging and production credentials differ), and how to read the response.</li>
+  <li><strong>A field mapping</strong> from the vendor's response to our internal vehicle fields.</li>
+</ul>
+<pre><code>{
+  <span class="s">"custom_items"</span>: {
+    <span class="s">"registration_no_variable"</span>: <span class="s">"reg_no"</span>,
+    <span class="s">"registration_no_delimiter"</span>: <span class="s">"-"</span>        <span class="c">// MH-12-AB-1234</span>
+  },
+  <span class="s">"map"</span>: {
+    <span class="s">"QUOTE"</span>: {
+      <span class="s">"title"</span>: <span class="s">"Get RC details"</span>,
+      <span class="s">"variables"</span>: { <span class="s">"UAT"</span>: {...}, <span class="s">"PROD"</span>: {...} },
+      <span class="s">"response_parser_helper"</span>: {
+        <span class="s">"response_drill"</span>: <span class="s">"result.data"</span>,
+        <span class="s">"response_success_attribute"</span>: <span class="s">"status"</span>,
+        <span class="s">"response_success_status"</span>: <span class="s">"OK"</span>,
+        <span class="s">"response_not_found_code"</span>: <span class="s">"NOT_FOUND"</span>
+      }
+    }
+  }
+}</code></pre>
+<p>Small vendor quirks live in that config too: whether the registration number is sent as <code>MH12AB1234</code>, <code>MH-12-AB-1234</code> or <code>MH 12 AB 1234</code>, and which variable receives the end user's IP when a vendor asks for it.</p>
+
+<h2>The runner: a trimmed copy of postpy2</h2>
+<p>To execute collections I started from <a href="https://pypi.org/project/postpy2/" rel="noopener">postpy2</a>, a small open-source library that loads a Postman collection and exposes each request as a Python call. Then I took things out.</p>
+<p>The library was written for developers running their own collections on their own machine. Here the collection is <strong>configuration that admins can edit in production</strong>, so every feature is attack surface. The copy we run:</p>
+<ul>
+  <li>drops request overrides, so a caller cannot merge arbitrary <code>requests</code> arguments into a call,</li>
+  <li>drops file handling and form-data bodies, so a collection cannot read or upload files from the server,</li>
+  <li>loads environments from JSON in the database, never from file paths,</li>
+  <li>uses no libraries beyond what the project already depends on,</li>
+  <li>adds the two things the vendors needed: basic auth, and auth defined per request instead of per collection.</li>
+</ul>
+<p>One small guard earned its place: before sending, the runner checks the final URL and <strong>refuses to send if any <code>{{variable}}</code> is still unreplaced</strong>. A typo in a variable name fails loudly instead of calling a half-built URL.</p>
+<p>The trimmed copy is vendored into the codebase rather than installed as a package. Because the changes remove features, that has a useful side effect: an upstream release can never quietly bring a removed feature back.</p>
+
+<h2>Turning responses into outcomes</h2>
+<p>Every vendor reports success and failure differently: HTTP status codes, a status string in the body, an error code buried two levels down. The map's response helper turns each response into one of a few outcomes:</p>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Outcome</th><th>Meaning</th><th>What happens next</th></tr></thead>
+  <tbody>
+    <tr><td><code>SUCCESS</code></td><td>Vehicle found and parsed</td><td>Mapped to internal fields and stored</td></tr>
+    <tr><td><code>NOT_FOUND</code></td><td>Vendor answered: no such vehicle</td><td>Logged, so that vendor is not asked again soon; the next vendor in the chain is tried</td></tr>
+    <tr><td><code>API_DOWN</code></td><td>No usable response</td><td>Next vendor in the chain</td></tr>
+    <tr><td><code>UNKNOWN_RESPONSE</code></td><td>Response did not match the map</td><td>Next vendor in the chain; worth a look</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Every call is logged with the vendor, lookup type, HTTP status, response headers, raw response and outcome. A decorator also records where the call came from (the calling function and file) and, when there is a request, the end user's IP and user agent. When a vendor disputes a bill or a partner reports a wrong vehicle, the answer is one query away.</p>
+
+<h2>Not paying twice</h2>
+<p>Vendors charge per call, so the cheapest call is the one you do not make:</p>
+<ul>
+  <li>a vehicle already stored is served from the database unless it is old enough to refresh,</li>
+  <li>a recent <code>SUCCESS</code> or <code>NOT_FOUND</code> for the same number, vendor and lookup type is not repeated within a configurable number of days,</li>
+  <li>an explicit refresh is available for the cases that need fresh data.</li>
+</ul>
+<p>Caching <code>NOT_FOUND</code> matters as much as caching success: a mistyped or fake number would otherwise be paid for every time someone retries it.</p>
+
+<h2>Failover as an ordered list</h2>
+<p>Because a vendor is just a row, failover is just an ordered list of rows. Each lookup type has a priority list of vendors; a lookup walks the list and returns the first success:</p>
+<pre><code><span class="k">def</span> lookup_with_fallback(lookup_type, reg_no):
+    response = <span class="k">None</span>
+    <span class="k">for</span> vendor <span class="k">in</span> vendor_chain(lookup_type):  <span class="c"># admin-ordered</span>
+        response = call_vendor(vendor, lookup_type, reg_no)
+        <span class="k">if</span> response.success:
+            <span class="k">return</span> response
+    <span class="k">return</span> response  <span class="c"># the last failure</span></code></pre>
+<p>Reordering vendors, or adding a new one at the end of the chain, is an admin change with no deploy. Each lookup type has its own chain, so each can prefer a different vendor.</p>
+
+<h2>The trade-offs</h2>
+<ul>
+  <li><strong>Configuration is code now.</strong> A wrong drill path breaks a vendor as surely as a bad commit. Admin changes need the same care as a release: who can edit, and a record of who did.</li>
+  <li><strong>Debugging moves into data.</strong> "Why did this vendor fail?" is answered from the call log, not from a stack trace, so the log has to be complete.</li>
+  <li><strong>Tests need a mock.</strong> Outside production the runner can return canned responses per vendor, so the flow can be tested without paying for calls.</li>
+</ul>
+
+<h2>What I would add next</h2>
+<p>A runner that executes admin-editable configuration should enforce limits the configuration cannot override:</p>
+<ul>
+  <li>a <strong>timeout on every outbound call</strong>, set by the runner, not the collection,</li>
+  <li>an <strong>allow-list of vendor hosts</strong>, so an edited URL cannot point the server at an internal address,</li>
+  <li><strong>schema validation on save</strong> for the map and field mapping, so a broken config is rejected in the admin instead of failing at lookup time,</li>
+  <li>a <strong>circuit breaker</strong> per vendor, so a vendor that is down is skipped for a while instead of being tried first on every lookup.</li>
+</ul>
+
+<h2>Takeaways</h2>
+<ul>
+  <li>If vendors already describe their API in a machine-readable format, consider running that description instead of translating it into code.</li>
+  <li>When configuration becomes executable, treat every library feature as attack surface and remove what you do not need.</li>
+  <li>Normalize every vendor's response into a small set of outcomes, and log all of them.</li>
+  <li>Cache "not found" as well as "found" when every call costs money.</li>
+  <li>Make failover an ordered list in data, so changing it during an outage takes a minute, not a release.</li>
+</ul>
+</article>
+</main>
+
+
+
+
+
+<footer><div class="wrap">© 2026 Yuvraj Bhogle · <a href="/">yuvrajbhogle.com</a></div></footer>
+</body>
+</html>
